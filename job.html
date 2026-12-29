@@ -385,6 +385,7 @@ window.CFG = {freeExport:true,
         {type:"choice", k:"jobStatus", l:"Job status", options:[{k:"completed", l:"Completed"}, {k:"partial", l:"Partially completed"}, {k:"pending", l:"Pending follow-up"}, {k:"escalated", l:"Escalated"}]},
         {type:"fields", fields:[F("notDoneReason","If not fully completed — reason / outstanding actions","textarea")]}]},
       {type:"fields", title:"Findings & observations", fields:[F("fault","Fault / issue found","textarea"), F("rootCause","Root cause analysis","textarea"), F("corrective","Corrective action taken","textarea"), F("recommend","Recommendations / further actions required","textarea")]},
+      {type:"gallery", k:"findingPhotos", title:"Findings photos", hint:"Add as many photos of the findings as needed, each with a short caption"},
       {type:"table", k:"materials", title:"Materials & parts used", numbered:true, addLabel:"Add part",
         cols:[{k:"desc", l:"Part / material description"}, {k:"partNo", l:"Part no. / SKU", mono:true}, {k:"qty", l:"Qty", t:"number"}, {k:"supplier", l:"Supplied by"}],
         rows:[[],[],[],[],[]]}
@@ -1795,6 +1796,7 @@ render();
 </script>
 <script>Object.assign(window.HE, {"Transformer type / rating":"סוג / הספק השנאי"});</script>
 <script>Object.assign(window.HE, {"You can download the report now and finish it later.":"אפשר להוריד את הדוח עכשיו ולהשלים אותו אחר כך."});</script>
+<script>Object.assign(window.HE, {"Findings photos":"תמונות ממצאים","Add as many photos of the findings as needed, each with a short caption":"הוסף כמה תמונות של הממצאים שצריך, כל אחת עם כיתוב קצר"});</script>
 <script>window.I18N && I18N.start();</script>
 <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <script src="lib/snocr.js"></script>
