@@ -1739,22 +1739,28 @@ async function buildPDF(r, imgs){
       if (y > 0) cands.add(Math.floor(y) - 2); });
     const sorted = [...cands].sort((a, b) => a - b);
     const scale = 2;
-    const canvas = await window.html2canvas(host, {scale, backgroundColor:"#fff", useCORS:true, logging:false, width:W, windowWidth:W});
     const {jsPDF} = window.jspdf; const pdf = new jsPDF({unit:"mm", format:"a4", compress:true});
     const mm = 190 / W; const pageH = Math.floor(272 / mm);
     const cuts = [], pages = []; let y = 0;
     while (y < H - 1){ let end = y + pageH; if (end >= H) end = H; else { const ok = sorted.filter(c => c > y + pageH * 0.35 && c <= end); if (ok.length) end = ok[ok.length - 1]; } cuts.push([y, end]); y = end; }
-    cuts.forEach(([a, b], i) => { if (i) pdf.addPage();
-      const pc = document.createElement("canvas"); pc.width = canvas.width; pc.height = Math.ceil((b - a) * scale);
-      const g = pc.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(canvas, 0, -a * scale);
-      const jpg = pc.toDataURL("image/jpeg", 0.9); pages.push(jpg);
-      pdf.addImage(jpg, "JPEG", 10, 10, 190, (b - a) * mm);
-      const fc = document.createElement("canvas"); fc.width = W * scale; fc.height = 14 * scale; const fx = fc.getContext("2d");
-      fx.fillStyle = "#fff"; fx.fillRect(0, 0, fc.width, fc.height); fx.fillStyle = "#6f788b"; fx.font = `${9 * scale}px Arial, sans-serif`; fx.textBaseline = "middle";
-      const he = I.lang === "he"; const left = `${T(C.docTitle)}${r.f?.ref ? "  ·  " + r.f.ref : ""}`, right = T("Page {i} of {n}", {i:i + 1, n:cuts.length});
-      fx.direction = he ? "rtl" : "ltr"; fx.textAlign = he ? "right" : "left"; fx.fillText(left, he ? fc.width - 2 : 2, fc.height / 2);
-      fx.textAlign = he ? "left" : "right"; fx.fillText(right, he ? 2 : fc.width - 2, fc.height / 2);
-      pdf.addImage(fc.toDataURL("image/jpeg", 0.9), "JPEG", 10, 286, 190, 14 * mm); });
+    // iPhone (Safari) keeps a canvas above 16.7M pixels blank, so the report is drawn in batches of a few pages, never as one tall canvas
+    const MAX_PX = 16e6; const batches = [];
+    cuts.forEach(([a, b]) => { const l = batches[batches.length - 1]; if (l && (b - l.from) * W * scale * scale <= MAX_PX){ l.to = b; l.cuts.push([a, b]); } else batches.push({from:a, to:b, cuts:[[a, b]]}); });
+    let i = 0;
+    for (const bt of batches){
+      const canvas = await window.html2canvas(host, {scale, backgroundColor:"#fff", useCORS:true, logging:false, x:0, y:bt.from, width:W, height:bt.to - bt.from, windowWidth:W});
+      for (const [a, b] of bt.cuts){ if (i) pdf.addPage();
+        const pc = document.createElement("canvas"); pc.width = W * scale; pc.height = Math.ceil((b - a) * scale);
+        const g = pc.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, pc.width, pc.height); g.drawImage(canvas, 0, -(a - bt.from) * scale);
+        const jpg = pc.toDataURL("image/jpeg", 0.9); pages.push(jpg); pc.width = pc.height = 0;
+        pdf.addImage(jpg, "JPEG", 10, 10, 190, (b - a) * mm);
+        const fc = document.createElement("canvas"); fc.width = W * scale; fc.height = 14 * scale; const fx = fc.getContext("2d");
+        fx.fillStyle = "#fff"; fx.fillRect(0, 0, fc.width, fc.height); fx.fillStyle = "#6f788b"; fx.font = `${9 * scale}px Arial, sans-serif`; fx.textBaseline = "middle";
+        const he = I.lang === "he"; const left = `${T(C.docTitle)}${r.f?.ref ? "  \u00b7  " + r.f.ref : ""}`, right = T("Page {i} of {n}", {i:i + 1, n:cuts.length});
+        fx.direction = he ? "rtl" : "ltr"; fx.textAlign = he ? "right" : "left"; fx.fillText(left, he ? fc.width - 2 : 2, fc.height / 2);
+        fx.textAlign = he ? "left" : "right"; fx.fillText(right, he ? 2 : fc.width - 2, fc.height / 2);
+        pdf.addImage(fc.toDataURL("image/jpeg", 0.9), "JPEG", 10, 286, 190, 14 * mm); fc.width = fc.height = 0; i++; }
+      canvas.width = canvas.height = 0; }
     const blob = pdf.output("blob"); blob.pages = pages; return blob;
   } finally { host.remove(); }
 }
