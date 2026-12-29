@@ -1429,19 +1429,25 @@ async function doReview(decision){
 
 /* ---------- photos ---------- */
 let photoTarget = null;
-function pickPhoto(target, btn){ photoTarget = {target, btn, ref:S.ref}; const inp = $("#photoInput"); inp.value = ""; inp.click(); }
+function pickPhoto(target, btn){ photoTarget = {target, btn, ref:S.ref}; const inp = $("#photoInput"); inp.value = "";
+  // several photos at once everywhere except a single SN plate photo
+  inp.multiple = !(target.field && /SNPhoto$/i.test(target.field)) && !(target.table && /^sn/i.test(target.col || "")); inp.click(); }
 $("#photoInput").addEventListener("change", async e => {
-  const f = e.target.files?.[0]; if (!f || !photoTarget) return; const {target, btn, ref} = photoTarget;
+  const files = [...(e.target.files || [])]; if (!files.length || !photoTarget) return; const {target, btn, ref} = photoTarget;
   btn.classList.add("busy"); const lab = btn.querySelector("span") || btn; const old = lab.textContent; lab.textContent = "Uploading…";
+  const added = []; let err = null;
+  for (const [n, f] of files.entries()){ if (files.length > 1) lab.textContent = `${n + 1}/${files.length}`;
+    try { added.push(await B.putPhoto(ref, f)); } catch(x){ err = x; if (x && (x.code === "quota_exceeded" || x.code === "quota_or_state")) break; } }
   try {
-    const p = await B.putPhoto(ref, f);
     if (!S.ref || S.ref.id !== ref.id) return;
-    if (target.item){ const list = [...(S.r.results?.[target.item]?.photos || []), p]; change(`results/${target.item}/photos`, list, {rerender:true}); }
-    else if (target.field){ const cur = getPath(S.r, target.field); change(target.field, [...(Array.isArray(cur) ? cur : []), p], {rerender:true}); }
-    else if (target.table){ const rows = clone(S.r.f?.[target.table] || []); const row = rows[target.row]; if (row){ row[target.col] = [...(Array.isArray(row[target.col]) ? row[target.col] : []), p]; change("f/" + target.table, rows, {rerender:true}); } }
-    else { const a = clone(S.r.f?.[target.gallery] || []); a.push({p, cap:""}); change("f/" + target.gallery, a, {rerender:true}); }
-    toast("Photo added");
-  } catch(err){ const c = err && err.code; btn.classList.remove("busy"); lab.textContent = old;
+    if (!added.length) throw err || new Error("none");
+    if (target.item){ const list = [...(S.r.results?.[target.item]?.photos || []), ...added]; change(`results/${target.item}/photos`, list, {rerender:true}); }
+    else if (target.field){ const cur = getPath(S.r, target.field); change(target.field, [...(Array.isArray(cur) ? cur : []), ...added], {rerender:true}); }
+    else if (target.table){ const rows = clone(S.r.f?.[target.table] || []); const row = rows[target.row]; if (row){ row[target.col] = [...(Array.isArray(row[target.col]) ? row[target.col] : []), ...added]; change("f/" + target.table, rows, {rerender:true}); } }
+    else { const a = clone(S.r.f?.[target.gallery] || []); added.forEach(p => a.push({p, cap:""})); change("f/" + target.gallery, a, {rerender:true}); }
+    toast(added.length > 1 ? T("{n} photos added", {n:added.length}) : "Photo added");
+    if (err) toast("Some photos couldn't be added. Try again.");
+  } catch(x){ const c = x && x.code; btn.classList.remove("busy"); lab.textContent = old;
     toast(c === "too_large" ? "That photo is too large." : c === "unsupported_type" ? "That file isn't a supported photo. Use JPG or PNG." : c === "quota_exceeded" || c === "quota_or_state" ? "Photo storage for this page is full." : "Couldn't add the photo. Try again."); }
 });
 function loadPhotos(){ const ref = S.ref; $$("img[data-ph]").forEach(async img => { const src = await B.photoSrc(ref, img.dataset.ph); if (src) img.src = src; else img.alt = "Photo unavailable"; }); }
@@ -1797,6 +1803,7 @@ render();
 <script>Object.assign(window.HE, {"Transformer type / rating":"סוג / הספק השנאי"});</script>
 <script>Object.assign(window.HE, {"You can download the report now and finish it later.":"אפשר להוריד את הדוח עכשיו ולהשלים אותו אחר כך."});</script>
 <script>Object.assign(window.HE, {"Findings photos":"תמונות ממצאים","Add as many photos of the findings as needed, each with a short caption":"הוסף כמה תמונות של הממצאים שצריך, כל אחת עם כיתוב קצר"});</script>
+<script>Object.assign(window.HE, {"{n} photos added":"נוספו {n} תמונות","Some photos couldn't be added. Try again.":"חלק מהתמונות לא נוספו. נסה שוב."});</script>
 <script>window.I18N && I18N.start();</script>
 <script>if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <script src="lib/snocr.js"></script>
